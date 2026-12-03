@@ -1,0 +1,1 @@
+repos_configured:::enabled=host-only:/usr/local/libexec/zoom-updater/refresh-repository ${conf.cacheonly} ${conf.zoom-local.enabled}

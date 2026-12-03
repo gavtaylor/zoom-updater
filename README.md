@@ -51,6 +51,49 @@ The script detects whether it's being run directly or sourced, and only
 auto-executes when run directly, so sourcing it just makes the
 `update-zoom` function available in your shell without running it.
 
+### Integrate with DNF5
+
+The DNF5 Actions plugin maintains a local repository, allowing Zoom updates
+to appear in DNF's normal transaction. From a trusted local clone, install
+the prerequisites and download Zoom's signing key:
+
+```bash
+sudo dnf install libdnf5-plugin-actions createrepo_c gnupg2 curl
+curl -fsS --proto '=https' https://zoom.us/linux/download/pubkey -o zoom-signing-key.asc
+gpg --show-keys --fingerprint zoom-signing-key.asc
+```
+
+Verify that the primary fingerprint is
+`84C3 65D6 CC9A 4886 CA92 6BCC 4F21 9739 9706 AC24`, then install:
+
+```bash
+sudo install -d -m 755 /usr/local/libexec/zoom-updater /etc/dnf/libdnf5-plugins/actions.d
+sudo install -m 644 zoom-signing-key.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-zoom-updater
+sudo install -m 755 dnf/refresh-repository.sh /usr/local/libexec/zoom-updater/refresh-repository
+sudo install -m 644 dnf/zoom-local.repo /etc/yum.repos.d/zoom-local.repo
+sudo install -m 644 dnf/zoom-updater.actions /etc/dnf/libdnf5-plugins/actions.d/zoom-updater.actions
+rm zoom-signing-key.asc
+```
+
+The hook checks the installed version against Zoom's latest-release redirect
+before downloading anything. When a newer version is available, the RPM is
+downloaded **before** DNF asks for confirmation, verified against the pinned
+Zoom signing key in an isolated keyring, and cached. DNF also checks the RPM's
+signature during installation; it may prompt to import Zoom's key. If Zoom
+rotates its signing key, update the pinned fingerprint before accepting it.
+
+The hook runs as root when the repository is enabled; unprivileged queries use
+the last prepared repository. Cache-only operations do not contact Zoom. If
+Zoom is not installed, the hook does not install it. Failed refreshes are
+reported without blocking unrelated DNF operations, and the previous
+repository remains available. Older downloaded repositories remain under
+`/var/lib/zoom-updater/repository` and consume disk space.
+
+Keep the scripts, signing key, repository configuration and repository
+directory root-owned, and update them only from a trusted checkout. To disable
+the integration, remove both the `.actions` file and `zoom-local.repo`. The
+manual script remains available separately.
+
 ## What it does
 
 1. Reads the currently installed version (`rpm -q` or `dpkg-query`).
@@ -73,10 +116,9 @@ auto-executes when run directly, so sourcing it just makes the
 
 ## Known limitations
 
-- **No checksum/signature verification.** Zoom does not publish a
-  `SHA256SUMS` file or signature alongside these installers. The script
-  downloads over HTTPS directly from Zoom's own CDN but cannot
-  cryptographically verify the package contents beyond that.
+- **Manual script: no explicit signature verification.** Zoom signs its RPM
+  package, but the standalone script delegates package verification to the
+  system package manager and its configuration.
 - Only supports `x86_64`/`amd64` builds. Open an issue/PR if you need `arm64`
   support.
 - Relies on the current `zoom.us/client/latest/...` → CDN redirect

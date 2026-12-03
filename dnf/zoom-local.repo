@@ -1,0 +1,9 @@
+[zoom-local]
+name=Zoom local repository
+baseurl=file:///var/lib/zoom-updater/repository/current
+enabled=1
+metadata_expire=0
+skip_if_unavailable=1
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-zoom-updater
