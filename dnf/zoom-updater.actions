@@ -1,1 +1,3 @@
 repos_configured:::enabled=host-only:/usr/local/libexec/zoom-updater/refresh-repository ${conf.cacheonly} ${conf.zoom-local.enabled}
+pre_transaction:zoom:in:enabled=host-only:/usr/local/libexec/zoom-updater/cleanup-repository pre ${pkg.action}
+post_transaction:zoom:in:enabled=host-only:/usr/local/libexec/zoom-updater/cleanup-repository post before=${tmp.zoom_history_before} ${pkg.action} ${pkg.full_nevra}

@@ -58,7 +58,7 @@ to appear in DNF's normal transaction. From a trusted local clone, install
 the prerequisites and download Zoom's signing key:
 
 ```bash
-sudo dnf install libdnf5-plugin-actions createrepo_c gnupg2 curl
+sudo dnf install libdnf5-plugin-actions createrepo_c gnupg2 curl python3
 curl -fsS --proto '=https' https://zoom.us/linux/download/pubkey -o zoom-signing-key.asc
 gpg --show-keys --fingerprint zoom-signing-key.asc
 ```
@@ -70,6 +70,7 @@ Verify that the primary fingerprint is
 sudo install -d -m 755 /usr/local/libexec/zoom-updater /etc/dnf/libdnf5-plugins/actions.d
 sudo install -m 644 zoom-signing-key.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-zoom-updater
 sudo install -m 755 dnf/refresh-repository.sh /usr/local/libexec/zoom-updater/refresh-repository
+sudo install -m 755 dnf/cleanup-repository.sh /usr/local/libexec/zoom-updater/cleanup-repository
 sudo install -m 644 dnf/zoom-local.repo /etc/yum.repos.d/zoom-local.repo
 sudo install -m 644 dnf/zoom-updater.actions /etc/dnf/libdnf5-plugins/actions.d/zoom-updater.actions
 rm zoom-signing-key.asc
@@ -86,8 +87,11 @@ The hook runs as root when the repository is enabled; unprivileged queries use
 the last prepared repository. Cache-only operations do not contact Zoom. If
 Zoom is not installed, the hook does not install it. Failed refreshes are
 reported without blocking unrelated DNF operations, and the previous
-repository remains available. Older downloaded repositories remain under
-`/var/lib/zoom-updater/repository` and consume disk space.
+repository remains available. After a successful Zoom install or upgrade, the
+cleanup hook removes all non-current repository snapshots under
+`/var/lib/zoom-updater/repository`. It holds the refresh lock and preserves the
+current snapshot; if the transaction history cannot confirm success or the
+current version does not match the installed RPM, snapshots are retained.
 
 Keep the scripts, signing key, repository configuration and repository
 directory root-owned, and update them only from a trusted checkout. To disable
@@ -137,6 +141,16 @@ manager or in-app update path for:
 This is intentionally kept small and dependency-light. PRs welcome for genuine
 bug fixes or missing distro support, please avoid scope creep into a general
 Zoom config manager, that's a different project.
+
+Run the cleanup integration test in a user namespace so RPM can change into
+its temporary installroot without requiring host root privileges:
+
+```bash
+unshare -Ur bash tests/dnf-cleanup-integration-test.sh
+```
+
+This requires enabled unprivileged user namespaces and the DNF5 Actions plugin,
+`rpmbuild`, `rpm`, `python3`, and `createrepo_c`.
 
 ## License
 
